@@ -11,8 +11,29 @@
  * Learn more at https://developers.cloudflare.com/workers/
  */
 
+import { TypedEventEmitter } from './typed-event-emitter';
+
+interface MyInternalEvent {
+	foo: [Event];
+	[key: string]: unknown[];
+}
+
+// testing custom event emitter + emit method override
+class MyServer extends TypedEventEmitter<MyInternalEvent> {
+	emit<K extends keyof MyInternalEvent>(event: K, data: MyInternalEvent[K][0], target?: string): boolean {
+		return super.emit(event, data);
+	}
+}
+
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
-		return new Response('Hello World!');
+		return new Promise((resolve) => {
+			const server = new MyServer();
+			server.on('foo', (event) => {
+				resolve(new Response(`Received event with type: ${event.type}`));
+			});
+
+			server.emit('foo', new Event('custom'));
+		});
 	},
 } satisfies ExportedHandler<Env>;
